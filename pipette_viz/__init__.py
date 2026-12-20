@@ -16,7 +16,7 @@ ECOSYSTEM_LINKS = {
     "LinkedIn": "https://linkedin.com/in/mateuszjakubowski",
     "GitHub": "https://github.com/MatthewJakubowski",
     "Kaggle": "https://kaggle.com/matthewjakubowski",
-    "Hugging Face": "https://huggingface.com/matthewjakubowski",
+    "Hugging Face": "https://huggingface.co/matthewjakubowski",
     "X (Twitter)": "https://x.com/M_S_Jakubowski",
     "Vivino": "https://www.vivino.com/users/mateusz.jakubowski",
 }

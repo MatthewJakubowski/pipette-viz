@@ -1,3 +1,4 @@
+import re
 import warnings
 from pathlib import Path
 from typing import Any, List, Optional, Union
@@ -5,7 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 __author__ = "Mateusz Jakubowski"
 __homepage__ = "https://mateusz-jakubowski.ai.studio"
 
@@ -40,12 +41,12 @@ def init_viz(mode: str = "clinical", dpi: int = 130, quiet: bool = False) -> dic
     Synchronizuje cykl kolorów dla klasycznego ML (Scikit-Learn), XAI oraz Deep Learningu.
     """
     style_path = Path(__file__).parent / f"{mode}.mplstyle"
-
     if not style_path.exists():
         raise FileNotFoundError(f"[ERROR] Style profile '{mode}.mplstyle' not found.")
 
     sns.reset_orig()
     plt.style.use(str(style_path))
+
     # Gwarantuje, że ax.set_title() i ax.get_title() na podwykresach i df.hist()
     # używają standardowego slotu 'center', a brand_plot() sam ustawia loc='left' dla single-panel
     plt.rcParams["axes.titlelocation"] = "center"
@@ -59,7 +60,6 @@ def init_viz(mode: str = "clinical", dpi: int = 130, quiet: bool = False) -> dic
             f"⚡ [PipetteViz v{__version__}] Profile: '{mode.upper()}' | DPI: {dpi} | "
             f"Hub: mateusz-jakubowski.ai.studio"
         )
-
     return PALETTE
 
 
@@ -113,12 +113,10 @@ def _get_primary_axes(fig: plt.Figure) -> List[plt.Axes]:
         label = (a.get_label() or "").lower()
         if label == "<colorbar>" or "colorbar" in label or hasattr(a, "_colorbar"):
             continue
-
         pos = a.get_position()
         # Dodatkowa heurystyka: bardzo wąskie osie boczne (np. colorbar z SHAP bez etykiety)
         if pos.width < 0.04 or pos.height < 0.04:
             continue
-
         bbox_key = (round(pos.x0, 3), round(pos.y0, 3), round(pos.width, 3), round(pos.height, 3))
         if bbox_key not in seen_bboxes:
             seen_bboxes.append(bbox_key)
@@ -136,6 +134,53 @@ def _clear_previous_branding(fig: plt.Figure) -> None:
         for txt in list(a.texts):
             if getattr(txt, "_pipette_viz_tag", False):
                 txt.remove()
+
+
+def _has_local_panel_titles(primary_axes: List[plt.Axes]) -> bool:
+    """Zwraca True, jeśli którykolwiek główny podwykres ma niepusty tytuł lokalny."""
+    for a in primary_axes:
+        if any(bool(a.get_title(loc=loc).strip()) for loc in ("center", "left", "right")):
+            return True
+    return False
+
+
+def _has_rotated_bottom_xticks(primary_axes: List[plt.Axes]) -> bool:
+    """Zwraca True, jeśli panele w dolnym wierszu mają obrócone etykiety osi X."""
+    if not primary_axes:
+        return False
+    min_y0 = min(a.get_position().y0 for a in primary_axes)
+    bottom_axes = [a for a in primary_axes if a.get_position().y0 <= min_y0 + 0.05]
+    for a in bottom_axes:
+        for tick in a.get_xticklabels():
+            if abs(float(tick.get_rotation())) % 180.0 > 1e-3:
+                return True
+        tick_kw = getattr(a.xaxis, "_major_tick_kw", {})
+        rot = tick_kw.get("labelrotation", 0.0)
+        if rot is not None and abs(float(rot)) % 180.0 > 1e-3:
+            return True
+    return False
+
+
+def _sanitize_source_against_watermark(
+    source: Optional[str],
+    watermark: Optional[str]
+) -> Optional[str]:
+    """Usuwa z `source` zduplikowane tagi marki obecne już w `watermark`."""
+    if not source:
+        return source
+    if not watermark:
+        return source.strip() or None
+
+    cleaned = source
+    wm_lower = watermark.lower()
+    for token in ("#FromPipetteToPython", "mateusz-jakubowski.ai.studio"):
+        if token.lower() in wm_lower:
+            cleaned = re.sub(re.escape(token), "", cleaned, flags=re.IGNORECASE)
+
+    cleaned = re.sub(r"\s*[|•—-]\s*(?=[|•—-])", " ", cleaned)
+    cleaned = re.sub(r"^[\s|•—,-]+|[\s|•—,-]+$", "", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    return cleaned or None
 
 
 def brand_plot(
@@ -161,14 +206,22 @@ def brand_plot(
         resolved_ax = primary_axes[0] if primary_axes else plt.gca()
 
     _clear_previous_branding(fig)
+    source = _sanitize_source_against_watermark(source, watermark)
 
     fig_w, fig_h = fig.get_size_inches()
     fig_h = max(float(fig_h), 3.5)
 
     if is_multipanel:
         # Fizyczna rezerwacja miejsca w calach od góry i od dołu (niezależna od figsize!)
-        header_inches = 0.82 if subtitle else 0.52
+        has_panel_titles = _has_local_panel_titles(primary_axes)
+        if subtitle:
+            header_inches = 0.98 if has_panel_titles else 0.82
+        else:
+            header_inches = 0.68 if has_panel_titles else 0.52
+
         footer_inches = 0.38 if (source or watermark) else 0.15
+        if _has_rotated_bottom_xticks(primary_axes):
+            footer_inches += 0.12
 
         top_limit = max(0.55, 1.0 - (header_inches / fig_h))
         bottom_limit = min(0.25, footer_inches / fig_h)
@@ -204,29 +257,53 @@ def brand_plot(
         footer_y = max(0.008, (bottom_limit * 0.35))
 
         sup = fig.suptitle(
-            title, x=left_x, y=title_y, ha="left", va="top",
-            fontsize=14, fontweight="bold", color="#0F172A"
+            title,
+            x=left_x,
+            y=title_y,
+            ha="left",
+            va="top",
+            fontsize=14,
+            fontweight="bold",
+            color="#0F172A"
         )
         sup._pipette_viz_tag = True
 
         if subtitle:
             sub_txt = fig.text(
-                left_x, sub_y, subtitle, ha="left", va="top",
-                fontsize=10.5, fontweight="normal", color="#475569"
+                left_x,
+                sub_y,
+                subtitle,
+                ha="left",
+                va="top",
+                fontsize=10.5,
+                fontweight="normal",
+                color="#475569"
             )
             sub_txt._pipette_viz_tag = True
 
         if source:
             src_txt = fig.text(
-                left_x, footer_y, f"Source: {source}",
-                fontsize=8.5, color="#94A3B8", ha="left", va="bottom", style="italic"
+                left_x,
+                footer_y,
+                f"Source: {source}",
+                fontsize=8.5,
+                color="#94A3B8",
+                ha="left",
+                va="bottom",
+                style="italic"
             )
             src_txt._pipette_viz_tag = True
 
         if watermark:
             wm_txt = fig.text(
-                right_x, footer_y, watermark,
-                fontsize=8.5, color="#64748B", ha="right", va="bottom", fontweight="bold"
+                right_x,
+                footer_y,
+                watermark,
+                fontsize=8.5,
+                color="#64748B",
+                ha="right",
+                va="bottom",
+                fontweight="bold"
             )
             wm_txt._pipette_viz_tag = True
 
@@ -234,30 +311,54 @@ def brand_plot(
         # Tryb Single-Panel (w tym pojedynczy wykres z colorbar lub twinx)
         if subtitle:
             resolved_ax.set_title(
-                title, loc="left", pad=24, fontsize=14, fontweight="bold", color="#0F172A"
+                title,
+                loc="left",
+                pad=24,
+                fontsize=14,
+                fontweight="bold",
+                color="#0F172A"
             )
             sub_txt = resolved_ax.text(
-                x=0.0, y=1.03, s=subtitle,
+                x=0.0,
+                y=1.03,
+                s=subtitle,
                 transform=resolved_ax.transAxes,
-                fontsize=10.5, fontweight="normal", color="#475569"
+                fontsize=10.5,
+                fontweight="normal",
+                color="#475569"
             )
             sub_txt._pipette_viz_tag = True
         else:
             resolved_ax.set_title(
-                title, loc="left", pad=15, fontsize=14, fontweight="bold", color="#0F172A"
+                title,
+                loc="left",
+                pad=15,
+                fontsize=14,
+                fontweight="bold",
+                color="#0F172A"
             )
 
         if source:
             src_txt = fig.text(
-                0.01, -0.03, f"Source: {source}",
-                fontsize=8.5, color="#94A3B8", ha="left", style="italic"
+                0.01,
+                -0.03,
+                f"Source: {source}",
+                fontsize=8.5,
+                color="#94A3B8",
+                ha="left",
+                style="italic"
             )
             src_txt._pipette_viz_tag = True
 
         if watermark:
             wm_txt = fig.text(
-                0.99, -0.03, watermark,
-                fontsize=8.5, color="#64748B", ha="right", fontweight="bold"
+                0.99,
+                -0.03,
+                watermark,
+                fontsize=8.5,
+                color="#64748B",
+                ha="right",
+                fontweight="bold"
             )
             wm_txt._pipette_viz_tag = True
 
@@ -277,12 +378,10 @@ def add_ref_band(
     Rysuje pasmo referencyjne / korytarz konwergencji na wskazanej osi (lub wszystkich osiach).
     """
     target_ax = ax if ax is not None else plt.gca()
-
     if axis.lower() == "y":
         target_ax.axhspan(low, high, color=color, alpha=alpha, label=label, zorder=1)
     else:
         target_ax.axvspan(low, high, color=color, alpha=alpha, label=label, zorder=1)
-
     return target_ax
 
 

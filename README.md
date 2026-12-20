@@ -1,7 +1,7 @@
 # 🧬 `pipette-viz` // Clinical AI & Machine Learning Visualization SDK
 
 [![Quality Control CI](https://github.com/MatthewJakubowski/pipette-viz/actions/workflows/ci.yml/badge.svg)](https://github.com/MatthewJakubowski/pipette-viz/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/release-v1.2.0-005A9C?style=flat-square)](https://github.com/MatthewJakubowski/pipette-viz/releases)
+[![Version](https://img.shields.io/badge/release-v1.2.1-005A9C?style=flat-square)](https://github.com/MatthewJakubowski/pipette-viz/releases)
 [![Main Hub](https://img.shields.io/badge/🌐_Main_Hub-mateusz--jakubowski.ai.studio-005A9C?style=flat-square)](https://mateusz-jakubowski.ai.studio/)
 [![Showroom](https://img.shields.io/badge/🚀_Showroom-from--pipette--to--python-D9534F?style=flat-square)](https://from-pipette-to-python.ai.studio/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Mateusz_Jakubowski-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/mateuszjakubowski)
@@ -44,7 +44,7 @@ add_ref_band(low=0.88, high=0.95, label="Clinical Acceptance Zone (ISO 15189)")
 brand_plot(
     title="Random Forest Learning Curve — Bias-Variance Tradeoff",
     subtitle="Scikit-Learn Pipeline | n = 1,450 samples | Hyperparameters: max_depth=8, n_estimators=200",
-    source="Validation Experiment #FromPipetteToPython"
+    source="Validation Experiment"
 )
 
 plt.xlabel("Training Set Size (m)")
@@ -55,17 +55,19 @@ plt.show()
 
 Console output on initialization:
 ```text
-⚡ [PipetteViz v1.2.0] Profile: 'CLINICAL' | DPI: 130 | Hub: mateusz-jakubowski.ai.studio
+⚡ [PipetteViz v1.2.1] Profile: 'CLINICAL' | DPI: 130 | Hub: mateusz-jakubowski.ai.studio
 ```
 
 ---
 
-## 🧩 3. Multi-Panel Dashboards, df.hist() & XAI (v1.2.0 Engine)
+## 🧩 3. Multi-Panel Dashboards, `df.hist()` & XAI (v1.2.1 Engine)
 
-Unlike static wrappers, `pipette-viz v1.2.0` calculates header and footer margins dynamically in **physical inches** (`fig.get_size_inches()`), guaranteeing zero text collisions across:
-​- **Multi-panel dashboards** (`plt.subplots(1, 2)`, `plt.subplots(2, 2)`) while preserving local subplot titles (`A., B., C., D.`),
-- **​High-dimensional Pandas feature grids** (`axes = df.hist(figsize=(14, 10))` returning `np.ndarray`),
-​- **Explainable AI** (`SHAP` / `ClusterSimilarity`) charts with auxiliary `colorbar` or dual Y-axes (`ax.twinx()`).
+Unlike static wrappers, `pipette-viz` v1.2.1 calculates header and footer margins dynamically in *physical inches* (`fig.get_size_inches()`), guaranteeing zero text collisions across:
+
+- **Multi-panel dashboards** (`plt.subplots(1, 2)`, `plt.subplots(2, 2)`) with **dynamic header buffering** whenever local subplot titles (`A.`, `B.`, `C.`, `D.`) are present,
+- **High-dimensional Pandas feature grids** (`axes = df.hist(figsize=(14, 10))` returning `np.ndarray`),
+- **Explainable AI & Clinical Survival charts** (`SHAP`, Cox HR forest plots, Kaplan-Meier curves, auxiliary `colorbar`, or dual Y-axes `ax.twinx()`),
+- **Rotated X-axis labels & clean footers** (`v1.2.1` automatically reserves `+0.12"` extra footer clearance for angled bottom-row tick labels and deduplicates `#FromPipetteToPython` / `mateusz-jakubowski.ai.studio` if repeated in `source`).
 
 ```python
 # Multi-Panel MLP / Deep Learning Dashboard Example
@@ -82,7 +84,7 @@ ax2.legend()
 brand_plot(
     title="MLP Neural Network Architecture — Decision Space & Convergence",
     subtitle="Hidden Layers: (64, 32) | Activation: ReLU | Optimizer: Adam",
-    source="Experiment #FromPipetteToPython",
+    source="Model Convergence Experiment",
     fig=fig
 )
 plt.show()
